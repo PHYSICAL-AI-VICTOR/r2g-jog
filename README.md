@@ -27,7 +27,7 @@
 ```bash
 source /opt/ros/jazzy/setup.bash
 source <두산 드라이버 워크스페이스>/install/setup.bash
-git clone https://github.com/aszx4880-star/r2g-jog.git && cd r2g-jog
+git clone https://github.com/Empathy-Insight-Ambition/r2g-jog.git && cd r2g-jog
 ./run.sh --rg2-ip 192.168.1.1          # 또는 python3 -m ready2go_skills.nodes.jog_gui --rg2-ip ...
 ```
 `config/` 는 이 폴더 안 것을 자동으로 찾습니다. 다른 곳이면 `--config-dir <경로>` 또는 환경변수 `READY2GO_CONFIG_DIR`.
@@ -51,3 +51,9 @@ alias r2gjog='source /opt/ros/jazzy/setup.bash && source <두산 드라이버 �
 - 실물 로봇에서 쓰는 도구입니다. 움직이기 전에 경로에 부딪힐 것이 없는지 직접 확인하세요.
 - 같은 로봇에 다른 프로그램이 동시에 명령을 보내지 않게 하세요.
 - 출처: 저장소 `Jik-Kim/ready2go` `ros2_ws/src/ready2go_skills` (10/09 기준, ecba10e), 강의 rokey_cobot2 jog 화면을 바탕으로 수정.
+
+## 라이선스
+
+Apache License 2.0 — [LICENSE](LICENSE).
+팀 프로젝트 [Jik-Kim/ready2go](https://github.com/Jik-Kim/ready2go)(Apache-2.0)의 `ready2go_skills` 를 바탕으로 조그 창만 떼어 낸 저장소입니다.
+강의 자료(rokey_cobot2 jog 화면)를 바탕으로 한 부분의 권리는 원저작자에게 있습니다.
