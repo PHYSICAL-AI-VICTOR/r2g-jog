@@ -27,7 +27,7 @@
 ```bash
 source /opt/ros/jazzy/setup.bash
 source <두산 드라이버 워크스페이스>/install/setup.bash
-git clone https://github.com/Empathy-Insight-Ambition/r2g-jog.git && cd r2g-jog
+git clone https://github.com/AI-ROBOT-VICTOR/r2g-jog.git && cd r2g-jog
 ./run.sh --rg2-ip 192.168.1.1          # 또는 python3 -m ready2go_skills.nodes.jog_gui --rg2-ip ...
 ```
 `config/` 는 이 폴더 안 것을 자동으로 찾습니다. 다른 곳이면 `--config-dir <경로>` 또는 환경변수 `READY2GO_CONFIG_DIR`.
