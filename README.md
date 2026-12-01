@@ -3,10 +3,10 @@
 # R2G Jog — 두산 M0609 + OnRobot RG2 조그·교시 창
 
 9기 ready2go 팀(@9기_SDG)이 실물 로봇 교시·측정용으로 쓰는 Tkinter 조그 창입니다.<br>  
-교시 도구일 뿐 작업 실행 코드가 아닙니다.
+교시 도구일 뿐 작업 실행 코드가 아닙니다.<br>
 **처음에는 로봇 주변을 비우고 느린 속도로 써 보세요.**
 
-## 먼저 바꿀 것 (지금은 우리 팀 값)
+## 먼저 확인할 항목(지금은 우리 팀 값)
 | 무엇 | 어디 | 우리 값 |
 | :--- | :--- | :--- |
 | 펜던트 TCP 이름·툴(무게) 이름 | `config/calibration/calibration_meta.yaml` | `GripperDA_v1` / `tool_weight` |
@@ -16,7 +16,7 @@
 | 좌표로 이동(posj) 관절 제한 | `ready2go_skills/nodes/jog_gui.py` 의 `J5_MAX, J3_MIN` | J5 ≤ 133°, J3 ≥ 10° (우리 셀 기준) |
 | ROS 도메인·DDS | 각자 터미널 환경 (`ROS_DOMAIN_ID`, `CYCLONEDDS_URI`) | 70, lo 전용 설정 |
 
-- 펜던트의 TCP·툴 이름이 yaml과 다르면 창 위에 빨간 띠가 표시되고 이동 버튼이 Dimmed됩니다. 펜던트 또는 yaml을 수정하세요.
+- 펜던트의 TCP·툴 이름이 yaml과 다르면 창 위에 빨간색이 표시되고 이동 버튼이 Dimmed됩니다. 펜던트 또는 yaml을 수정하세요.
 - RG2 IP가 없으면 그리퍼 칸만 "RG2 IP 없음"으로 표시되고 나머지는 동작합니다.
 
 ## 필요한 것
