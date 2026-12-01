@@ -19,7 +19,7 @@
 - 펜던트의 TCP·툴 이름이 yaml과 다르면 창 위에 빨간색이 표시되고 이동 버튼이 Dimmed됩니다. 펜던트 또는 yaml을 수정하세요.
 - RG2 IP가 없으면 그리퍼 칸만 "RG2 IP 없음"으로 표시되고 나머지는 동작합니다.
 
-## 필요한 것
+## 필요한 항목
 - ROS 2 Jazzy, 두산 ROS 2 드라이버(`dsr_msgs2`)가 실행 중이고 그 워크스페이스를 source 한 터미널
 - `sudo apt install python3-tk python3-yaml` / `pip install pymodbus`
 - 그리퍼: OnRobot Compute Box 에 Modbus TCP(포트 502, unit 65)로 직접 붙음 (로봇 컨트롤러 거치지 않음)
@@ -54,8 +54,7 @@ alias r2gjog='source /opt/ros/jazzy/setup.bash && source <두산 드라이버 �
 - 출처: 저장소 `Jik-Kim/ready2go` `ros2_ws/src/ready2go_skills` (10/09 기준, ecba10e), 강의 rokey_cobot2 jog 화면을 바탕으로 수정.
 
 ## 라이선스
-
 Apache License 2.0 — [LICENSE](LICENSE).
-팀 프로젝트 [Jik-Kim/ready2go](https://github.com/Jik-Kim/ready2go)(Apache-2.0)의 `ready2go_skills` 를 바탕으로 조그 창만 떼어 낸 저장소입니다.<br>
+팀 프로젝트 [Jik-Kim/ready2go](https://github.com/Jik-Kim/ready2go)의 `ready2go_skills` 를 바탕으로 조그 창만 분리한 Repository입니다.<br>
 강의 자료(rokey_cobot2 jog 화면)를 바탕으로 한 부분의 권리는 원저작자에게 있습니다.<br>
 (두산로보틱스 ROKEY 부트캠프 9기 서동권)
