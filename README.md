@@ -2,8 +2,9 @@
 
 # R2G Jog — 두산 M0609 + OnRobot RG2 조그·교시 창
 
-9기 ready2go 팀(@9기_SDG)이 실물 로봇 교시·측정용으로 쓰는 Tkinter 조그 창입니다.  
-교시 도구일 뿐 작업 실행 코드가 아닙니다. **처음에는 로봇 주변을 비우고 느린 속도로 써 보세요.**
+9기 ready2go 팀(@9기_SDG)이 실물 로봇 교시·측정용으로 쓰는 Tkinter 조그 창입니다.<br>  
+교시 도구일 뿐 작업 실행 코드가 아닙니다.
+**처음에는 로봇 주변을 비우고 느린 속도로 써 보세요.**
 
 ## 먼저 바꿀 것 (지금은 우리 팀 값)
 | 무엇 | 어디 | 우리 값 |
@@ -15,8 +16,8 @@
 | 좌표로 이동(posj) 관절 제한 | `ready2go_skills/nodes/jog_gui.py` 의 `J5_MAX, J3_MIN` | J5 ≤ 133°, J3 ≥ 10° (우리 셀 기준) |
 | ROS 도메인·DDS | 각자 터미널 환경 (`ROS_DOMAIN_ID`, `CYCLONEDDS_URI`) | 70, lo 전용 설정 |
 
-- 펜던트의 TCP·툴 이름이 yaml 과 다르면 창 위에 빨간 띠가 뜨고 이동 버튼이 막힙니다. 펜던트를 고치거나 yaml 을 고치세요.
-- RG2 IP를 안 주면 그리퍼 칸만 "RG2 IP 없음"으로 뜨고 나머지는 동작합니다.
+- 펜던트의 TCP·툴 이름이 yaml과 다르면 창 위에 빨간 띠가 표시되고 이동 버튼이 Dimmed됩니다. 펜던트 또는 yaml을 수정하세요.
+- RG2 IP가 없으면 그리퍼 칸만 "RG2 IP 없음"으로 표시되고 나머지는 동작합니다.
 
 ## 필요한 것
 - ROS 2 Jazzy, 두산 ROS 2 드라이버(`dsr_msgs2`)가 실행 중이고 그 워크스페이스를 source 한 터미널
@@ -30,8 +31,8 @@ source <두산 드라이버 워크스페이스>/install/setup.bash
 git clone https://github.com/AI-ROBOT-VICTOR/r2g-jog.git && cd r2g-jog
 ./run.sh --rg2-ip 192.168.1.1          # 또는 python3 -m ready2go_skills.nodes.jog_gui --rg2-ip ...
 ```
-`config/` 는 이 폴더 안 것을 자동으로 찾습니다. 다른 곳이면 `--config-dir <경로>` 또는 환경변수 `READY2GO_CONFIG_DIR`.
-
+`config/` 는 이 폴더 안 것을 자동으로 찾습니다.<br>
+다른 곳이면 `--config-dir <경로>` 또는 환경변수 `READY2GO_CONFIG_DIR`.  
 매번 치기 귀찮으면 `~/.bashrc` 에 alias 한 줄 (clone 위치·IP·source 경로는 자기 것으로):
 ```bash
 alias r2gjog='source /opt/ros/jazzy/setup.bash && source <두산 드라이버 워크스페이스>/install/setup.bash && ~/r2g-jog/run.sh --rg2-ip 192.168.1.1'
@@ -55,6 +56,6 @@ alias r2gjog='source /opt/ros/jazzy/setup.bash && source <두산 드라이버 �
 ## 라이선스
 
 Apache License 2.0 — [LICENSE](LICENSE).
-팀 프로젝트 [Jik-Kim/ready2go](https://github.com/Jik-Kim/ready2go)(Apache-2.0)의 `ready2go_skills` 를 바탕으로 조그 창만 떼어 낸 저장소입니다.
-강의 자료(rokey_cobot2 jog 화면)를 바탕으로 한 부분의 권리는 원저작자에게 있습니다.
+팀 프로젝트 [Jik-Kim/ready2go](https://github.com/Jik-Kim/ready2go)(Apache-2.0)의 `ready2go_skills` 를 바탕으로 조그 창만 떼어 낸 저장소입니다.<br>
+강의 자료(rokey_cobot2 jog 화면)를 바탕으로 한 부분의 권리는 원저작자에게 있습니다.<br>
 (두산로보틱스 ROKEY 부트캠프 9기 서동권)
