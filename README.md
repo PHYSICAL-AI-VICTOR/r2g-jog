@@ -2,7 +2,7 @@
 
 # R2G Jog — 두산 M0609 + OnRobot RG2 조그·교시 창
 
-9기 ready2go 팀(@9기_SDG)이 실물 로봇 교시·측정용으로 쓰는 Tkinter 조그 창입니다.
+9기 ready2go 팀(@9기_SDG)이 실물 로봇 교시·측정용으로 쓰는 Tkinter 조그 창입니다.  
 교시 도구일 뿐 작업 실행 코드가 아닙니다. **처음에는 로봇 주변을 비우고 느린 속도로 써 보세요.**
 
 ## 먼저 바꿀 것 (지금은 우리 팀 값)
@@ -57,3 +57,4 @@ alias r2gjog='source /opt/ros/jazzy/setup.bash && source <두산 드라이버 �
 Apache License 2.0 — [LICENSE](LICENSE).
 팀 프로젝트 [Jik-Kim/ready2go](https://github.com/Jik-Kim/ready2go)(Apache-2.0)의 `ready2go_skills` 를 바탕으로 조그 창만 떼어 낸 저장소입니다.
 강의 자료(rokey_cobot2 jog 화면)를 바탕으로 한 부분의 권리는 원저작자에게 있습니다.
+(두산로보틱스 ROKEY 부트캠프 9기 서동권)
