@@ -75,6 +75,11 @@ def rotation_angle(r0, r1):
     return math.degrees(math.acos(max(-1.0, min(1.0, (tr - 1.0) / 2.0))))
 
 
+def lead(target, pose):
+    """두 posx 사이 거리(mm)·회전량(deg)."""
+    return math.dist(target[:3], pose[:3]), rotation_angle(rot(*pose[3:]), rot(*target[3:]))
+
+
 def step_target(pose, idx, step):
     """지금 posx에서 한 칸. idx 0~2: x y z (mm), 3~5: 베이스 x y z축 회전 (deg, TCP 위치 고정)."""
     if idx < 3:

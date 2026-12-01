@@ -42,16 +42,17 @@ from tkinter import messagebox
 
 import rclpy
 import yaml
+from dsr_msgs2.msg import ServolStream, SpeedlStream
 from dsr_msgs2.srv import (GetCurrentPosj, GetCurrentPosx, GetCurrentTcp, GetCurrentTool, GetRobotMode,
-                           GetRobotState, GetToolForce, Jog, MoveJoint, MoveLine, MoveStop, SetRobotMode)
+                           GetRobotState, GetToolForce, Jog, MoveJoint, MoveLine, MoveStop, SetRefCoord, SetRobotMode)
 try:                                 # 비상정지 해제용 — 없는 드라이버면 버튼만 막음
     from dsr_msgs2.srv import SetRobotControl, SetSafeStopResetType
 except ImportError:
     SetRobotControl = SetSafeStopResetType = None
 
 from ready2go_skills.adapters.rg2 import Rg2
-from ready2go_skills.core.pose_math import (align_target, roll_target, rot, rotation_angle, step_target, tilt_target,
-                                            waypoints, wrap)
+from ready2go_skills.core.pose_math import (align_target, lead, roll_target, rot, rotation_angle, step_target,
+                                            tilt_target, waypoints, wrap)
 
 SRV = "/dsr01/dsr_controller2"
 HOLD_DELAY_MS = 350          # 이보다 오래 누르면 '꾹 누르기'
@@ -82,6 +83,15 @@ C = {"bg": "#e9e9e7", "panel": "#f7f7f5", "line": "#c9c9c4", "sub": "#5d6470", "
      "green": "#e7f4ec", "amber": "#fff4dc", "posx": "#e8f0fd", "posj": "#f3ece0", "dark": "#2b2b2b", "silver": "#d5d9de"}
 TILT_DEFAULT, TILT_MAX = 30.0, 45.0
 ROLL_DEFAULT, ROLL_MAX = 90.0, 180.0     # 그리퍼 회전(툴 z 둘레) 한 번에
+KB_MAX_MM_S, KB_MAX_DEG_S = 250.0, 60.0
+KB_TICK_MS = 50
+KB_RELEASE_MS = 40
+KB_KEYS = {"d": (0, 1), "a": (0, -1), "w": (1, 1), "s": (1, -1), "z": (2, 1), "c": (2, -1),
+           "i": (3, 1), "k": (3, -1), "l": (4, 1), "j": (4, -1), "u": (5, 1), "o": (5, -1)}
+SERVO_LEAD_MM, SERVO_LEAD_DEG = 50.0, 15.0
+SERVO_IDLE_S = 0.5
+STOP_SOFT, STOP_QUICK = 2, 1
+NUM_RE = re.compile(r"-?\d*\.?\d*")
 
 
 def find_config_dir():
@@ -131,6 +141,9 @@ class Robot:
                      if SetRobotControl else None)
         self.reset_type = (self.node.create_client(SetSafeStopResetType, f"{srv}/system/set_safe_stop_reset_type")
                            if SetSafeStopResetType else None)
+        self.ref = self.node.create_client(SetRefCoord, f"{srv}/motion/set_ref_coord")
+        self.pub = {"servol": self.node.create_publisher(ServolStream, f"{srv}/servol_stream", 10),
+                    "speedl": self.node.create_publisher(SpeedlStream, f"{srv}/speedl_stream", 10)}
 
     def ready(self):
         return all(c.wait_for_service(timeout_sec=3.0) for c in self.cli.values())
@@ -217,10 +230,30 @@ class Robot:
         r = self.call("jog", jog_axis=axis, move_reference=0, speed=float(speed))
         return bool(r and r.success)
 
-    def stop(self):
+    def stop(self, mode=STOP_SOFT):
         """move_stop 결과: True 성공 / False 제어기 거부 / None 응답 없음(서비스 못 찾음·2초 안에 응답 없음)."""
-        r = self.call("stop", stop_mode=2)
+        r = self.call("stop", stop_mode=mode)
         return None if r is None else bool(r.success)
+
+    def stream_ok(self, name):
+        """servol·speedl 은 토픽이라 응답이 없음 — 최소한 드라이버가 구독 중인지만 확인."""
+        return self.pub[name].get_subscription_count() > 0
+
+    def ref_base(self):
+        """speedl·servol 은 ref 인자가 없어 제어기 기준 좌표계를 따름 → base 로 고정."""
+        if not self.ref.wait_for_service(timeout_sec=1.0):
+            return False
+        f = self.ref.call_async(SetRefCoord.Request(coord=0))
+        rclpy.spin_until_future_complete(self.node, f, timeout_sec=2.0)
+        return bool(f.done() and f.result() and f.result().success)
+
+    def servol(self, pose, vel, acc):
+        self.pub["servol"].publish(ServolStream(pos=[float(v) for v in pose], vel=[float(vel), float(vel) / 2],
+                                                acc=[float(acc), float(acc) / 2], time=0.0))
+
+    def speedl(self, vel, acc):
+        self.pub["speedl"].publish(SpeedlStream(vel=[float(v) for v in vel], acc=[float(acc), float(acc) / 2],
+                                                time=0.0))
 
     def tool_names(self):
         tcp, tool = self.call("tcp"), self.call("tool")
@@ -287,10 +320,21 @@ def parse_goto(text):
     return kind, vals
 
 
+def kb_velocity(keys, lin, ang):
+    """눌린 키들 → speedl 속도 [vx, vy, vz, wx, wy, wz] (반대 키를 같이 누르면 0)."""
+    v = [0.0] * 6
+    for k in keys:
+        i, s = KB_KEYS[k]
+        v[i] += s * (lin if i < 3 else ang)
+    return v
+
+
 class App:
     def __init__(self, robot, gripper, settings):
         self.r, self.g, self.cfg = robot, gripper, settings
         self.root = tk.Tk()
+        self.root.tk.call("tk", "useinputmethods", False)
+        self.vnum = (self.root.register(self.num_ok), "%P", "%W")
         self.root.title("R2G Jog · @9기_SDG")
         self.root.configure(bg=C["bg"])
         self.ok = False
@@ -305,6 +349,8 @@ class App:
         self.f0 = None               # 툴 힘 reset 기준
         self.force = None
         self.state_name = "?"
+        self.keys, self.kb_dead, self.kb_rel = set(), set(), {}
+        self.servo_target, self.servo_t = None, 0.0
 
         self.header()
         body = tk.Frame(self.root, bg=C["bg"])
@@ -317,6 +363,7 @@ class App:
                                     {2: f"≥{J3_MIN:g}", 4: f"≤{J5_MAX:g}"})
         self.axes = self.jog_panel(mid, "직선 이동 (mm · deg)", ["X", "Y", "Z", "Rx", "Ry", "Rz"], "x", LINE_VEL, LINE_ACC,
                                    100, "mm·°", "입력값으로 movel", self.move_by_line, "posx", {}, tag="기준 base_link")
+        self.stream_panel(body)
         self.goto_panel(body)
         bottom = tk.Frame(body, bg=C["bg"])
         bottom.pack(fill="x")
@@ -332,6 +379,9 @@ class App:
         self.root.bind("<FocusOut>", lambda e: self.end_hold() if e.widget is self.root else None)   # 창이 포커스를 잃으면 멈춤
         self.root.bind("<Escape>", lambda e: self.stop_all())
         self.root.bind("<space>", self.space_stop)
+        self.root.bind("<KeyPress>", self.key_down)
+        self.root.bind("<KeyRelease>", self.key_up)
+        self.root.bind("<FocusOut>", lambda e: self.kb_clear() if e.widget is self.root else None, add="+")
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.report_callback_exception = self.on_error
 
@@ -431,16 +481,16 @@ class App:
         out = []
         for i, text in enumerate(labels):
             tk.Label(grid, text=text, bg=C["panel"], font=("", 9, "bold"), width=3).grid(row=i + 1, column=0)
-            e = tk.Entry(grid, width=8, justify="right", font=("TkFixedFont", 10))
+            e = tk.Entry(grid, width=8, justify="right", font=("TkFixedFont", 10), validate="key",
+                         validatecommand=self.vnum)
             e.dirty = False
-            e.bind("<Key>", lambda ev, e=e: self.mark(e))
             e.grid(row=i + 1, column=1, padx=3, pady=2)
             for col, sign in ((2, -1), (3, 1)):                     # − 왼쪽, + 오른쪽
                 b = self.btn(grid, "−" if sign < 0 else "+", move=True, font=("", 10, "bold"), padx=8, pady=0)
                 b.grid(row=i + 1, column=col, padx=2, pady=2)
                 b.bind("<ButtonPress-1>", lambda ev, g=group, i=i, s=sign: self.press(g, i, s))
                 b.bind("<ButtonRelease-1>", lambda ev: self.release())
-                b.bind("<Leave>", lambda ev: self.end_hold())
+                b.bind("<Leave>", lambda ev: self.leave())
             if i in hints:
                 tk.Label(grid, text=hints[i], bg=C["panel"], fg=C["sub"], font=("", 7)).grid(row=i + 1, column=4, padx=2)
             out.append(e)
@@ -450,7 +500,7 @@ class App:
         r0 = tk.Frame(side, bg=C["panel"])
         r0.pack(anchor="w")
         tk.Label(r0, text="증분", bg=C["panel"]).pack(side="left")
-        inc = tk.Entry(r0, width=5, justify="right")
+        inc = tk.Entry(r0, width=5, justify="right", validate="key", validatecommand=self.vnum)
         inc.insert(0, "1")
         inc.pack(side="left", padx=3)
         tk.Label(r0, text=unit, bg=C["panel"]).pack(side="left")
@@ -474,6 +524,16 @@ class App:
         self.btn(r, "지금 값", self.clear_marks, font=("", 8)).pack(side="left")
         self.btn(r, "copy", lambda: self.copy(out, copy_name), font=("", 8)).pack(side="left", padx=4)
         return out
+
+    def stream_panel(self, parent):
+        f = self.panel(parent, fill="x", pady=(0, 6))
+        self.kb_on, self.servo_on = tk.BooleanVar(), tk.BooleanVar()
+        tk.Checkbutton(f, text="speedl teleop", variable=self.kb_on, command=self.kb_toggle, takefocus=0,
+                       bg=C["panel"], font=("", 9, "bold")).pack(side="left")
+        tk.Label(f, text="W/S Y+/− · D/A X+/− · Z/C Z+/− · I/K Rx+/− · L/J Ry+/− · U/O Rz+/− · H 홈  (base)",
+                 bg=C["panel"], fg=C["sub"], font=("", 8)).pack(side="left", padx=6)
+        tk.Checkbutton(f, text="servol 모드 (직선 −/+ 누적)", variable=self.servo_on, command=self.servo_toggle,
+                       takefocus=0, bg=C["panel"], font=("", 9, "bold")).pack(side="right")
 
     def goto_panel(self, parent):
         f = self.panel(parent, fill="x", pady=(0, 6))
@@ -576,6 +636,19 @@ class App:
         except ValueError:
             return default
 
+    def num_ok(self, text, path):
+        """숫자칸: 숫자·-·. 만. 포커스 있는 칸이 실제로 바뀌었을 때만 노란색 (방향키·Ctrl+C 로는 안 바뀜)."""
+        if not NUM_RE.fullmatch(text):
+            return False
+        e = self.root.nametowidget(path)
+        if hasattr(e, "dirty") and e is self.root.focus_get():
+            self.mark(e)
+        return True
+
+    def typed(self, entries, live):
+        """노란 칸만 입력값, 나머지는 방금 읽은 로봇 값 (화면 칸이 오래됐어도 옛 위치로 가지 않게)."""
+        return [float(e.get()) if e.dirty else v for e, v in zip(entries[:6], live)]
+
     def mark(self, e):
         e.dirty = True
         e.config(bg="#ffd")
@@ -586,7 +659,9 @@ class App:
             e.config(bg="white")
 
     def copy(self, entries, name):
-        self.copy_text(f"{name}([" + ", ".join(e.get() for e in entries[:6]) + "])")
+        live = self.live[name]
+        vals = [e.get() if e.dirty or live is None else f"{live[i]:.3f}" for i, e in enumerate(entries[:6])]
+        self.copy_text(f"{name}([" + ", ".join(vals) + "])")
 
     def copy_live(self, name):
         if self.live[name]:
@@ -643,8 +718,9 @@ class App:
                 self.live[name] = values
                 for c, v in zip(self.cells[name], values):
                     c.config(text=f"{v:.3f}")
+                focus = self.root.focus_get()
                 for e, v in zip(entries[:6], values):
-                    if not e.dirty:          # 사용자가 고친 칸(노란색)은 덮어쓰지 않음
+                    if not e.dirty and e is not focus:
                         e.delete(0, tk.END)
                         e.insert(0, f"{v:.3f}")
         f = self.r.tool_force(t)
@@ -693,7 +769,10 @@ class App:
 
     # --- 한 칸 / 꾹 누르기 ---
     def press(self, group, idx, sign):
-        if not self.ok:
+        if not self.ok or self.hold:
+            return
+        if group == "x" and self.servo_on.get():
+            self.servo_step(idx, sign)
             return
         self.pending = self.root.after(HOLD_DELAY_MS, lambda: self.start_hold(group, idx, sign))
         self.click = (group, idx, sign)
@@ -718,10 +797,129 @@ class App:
             self.root.after_cancel(self.pending)
             self.pending = None
         if self.hold:
-            self.r.jog(self.hold[0], 0.0)
+            if self.hold[0] == "speedl":
+                self.r.speedl([0.0] * 6, self.axes[7].get())
+                self.kb_dead |= self.keys
+                self.keys.clear()
+            else:
+                self.r.jog(self.hold[0], 0.0)
             self.r.stop()
             self.hold = None
             self.clear_marks()
+
+    def leave(self):
+        if not (self.hold and self.hold[0] == "speedl"):
+            self.end_hold()
+
+    def kb_toggle(self):
+        if self.kb_on.get():
+            self.servo_on.set(False)
+            self.servo_toggle()
+            self.root.focus_set()
+        elif self.hold and self.hold[0] == "speedl":
+            self.end_hold()
+
+    def base_ref(self):
+        if self.r.ref_base():
+            return True
+        self.say("기준 좌표계를 base 로 못 바꿈 — 이동 막힘")
+        return False
+
+    def key_down(self, e):
+        k = e.keysym.lower()
+        if not self.kb_on.get() or isinstance(e.widget, tk.Entry) or e.state & 0x4:
+            return
+        if k == "h" and "h" not in self.kb_dead and self.cfg["home"]:
+            self.kb_dead.add("h")
+            self.end_hold()
+            self.go_home()
+            return
+        if k not in KB_KEYS:
+            return
+        if k in self.kb_rel:
+            self.root.after_cancel(self.kb_rel.pop(k))
+        if k in self.keys or k in self.kb_dead:
+            return
+        if self.hold and self.hold[0] == "speedl":
+            self.keys.add(k)
+            return
+        self.kb_dead.add(k)
+        if self.hold or self.pending or not self.ok:
+            return
+        if not self.r.stream_ok("speedl"):
+            self.say("speedl_stream 구독자 없음 — 드라이버 확인")
+            return
+        if not self.can_move() or not self.base_ref():
+            return
+        self.kb_dead.discard(k)
+        self.keys.add(k)
+        self.hold = ("speedl", time.monotonic())
+        self.kb_tick(self.hold)
+
+    def key_up(self, e):
+        k = e.keysym.lower()
+        if k in self.keys or k in self.kb_dead:
+            if k in self.kb_rel:
+                self.root.after_cancel(self.kb_rel[k])
+            self.kb_rel[k] = self.root.after(KB_RELEASE_MS, lambda: self.key_gone(k))
+
+    def key_gone(self, k):
+        self.kb_rel.pop(k, None)
+        self.keys.discard(k)
+        self.kb_dead.discard(k)
+
+    def kb_clear(self):
+        for a in self.kb_rel.values():
+            self.root.after_cancel(a)
+        self.kb_rel.clear()
+        self.keys.clear()
+        self.kb_dead.clear()
+
+    def kb_tick(self, h):
+        if self.hold is not h:
+            return
+        if not self.keys:
+            self.end_hold()
+            return
+        pct = float(self.hold_speed.get()) / 100.0
+        self.r.speedl(kb_velocity(self.keys, KB_MAX_MM_S * pct, KB_MAX_DEG_S * pct), self.axes[7].get())
+        self.root.after(KB_TICK_MS, lambda: self.kb_tick(h))
+
+    def servo_toggle(self):
+        if self.servo_on.get():
+            self.kb_on.set(False)
+            self.kb_toggle()
+        elif self.servo_target is not None:
+            self.stop_all()
+
+    def servo_step(self, idx, sign):
+        try:
+            inc = float(self.inc_x.get())
+        except ValueError:
+            self.say("증분 칸에 숫자를 넣으세요")
+            return
+        limit, unit = (STEP_CONFIRM_MM, " mm") if idx < 3 else (STEP_CONFIRM_DEG, "°")
+        if not self.big_step_ok(inc, limit, unit):
+            return
+        if self.servo_target is None or (time.monotonic() - self.servo_t > SERVO_IDLE_S and self.r.state() != 2):
+            if not self.r.stream_ok("servol"):
+                self.say("servol_stream 구독자 없음 — 드라이버 확인")
+                return
+            if not self.can_move() or not self.base_ref():
+                return
+            self.servo_target = None
+        p = self.r.posx(REFRESH_TIMEOUT_S)
+        if p is None:
+            return
+        t = step_target(self.servo_target or p, idx, sign * inc)
+        mm, deg = lead(t, p)
+        if mm > SERVO_LEAD_MM or deg > SERVO_LEAD_DEG:
+            self.say(f"목표가 로봇보다 너무 앞섬 ({mm:.0f} mm · {deg:.0f}°) — 따라올 때까지 기다리세요")
+            return
+        self.servo_target, self.servo_t = t, time.monotonic()
+        self.r.servol(t, self.axes[6].get(), self.axes[7].get())
+        name = "XYZ"[idx] if idx < 3 else "R" + "xyz"[idx - 3]
+        self.say(f"servol {name} {sign * inc:+g} 목표 보냄 (응답 없는 토픽 — 위 상태 띠 확인)")
 
     def watchdog(self):
         if self.quit_req:
@@ -764,14 +962,25 @@ class App:
 
     # --- 입력값으로 이동 (강의 jog의 movej / movel) ---
     def move_by_joint(self):
-        if self.can_move():
-            self.report(self.r.movej([float(e.get()) for e in self.joint[:6]], self.joint[6].get(), self.joint[7].get()), "movej")
-            self.clear_marks()
+        self.move_by_input(self.joint, self.r.posj, self.r.movej, "movej")
 
     def move_by_line(self):
-        if self.can_move():
-            self.report(self.r.movel([float(e.get()) for e in self.axes[:6]], self.axes[6].get(), self.axes[7].get()), "movel")
-            self.clear_marks()
+        self.move_by_input(self.axes, self.r.posx, self.r.movel, "movel")
+
+    def move_by_input(self, entries, read, move, what):
+        if not self.can_move():
+            return
+        live = read()
+        if live is None:
+            self.say(f"지금 값 조회 실패 — {what} 안 함")
+            return
+        try:
+            target = self.typed(entries, live)
+        except ValueError:
+            self.say("노란 칸에 숫자를 끝까지 넣으세요")
+            return
+        self.report(move(target, entries[6].get(), entries[7].get()), what)
+        self.clear_marks()
 
     # --- 좌표로 이동 ---
     def goto_select_all(self, _event=None):
@@ -977,8 +1186,11 @@ class App:
 
     def stop_all(self):
         self.seq, self.rotating = [], False  # 정렬·기울이기 중이면 남은 조각 취소
+        servo, self.servo_target = self.servo_target is not None, None
         self.end_hold()
-        ok = self.r.stop()
+        ok = self.r.stop(STOP_QUICK if servo else STOP_SOFT)
+        if servo:
+            self.root.after(150, lambda: self.r.stop(STOP_QUICK))
         result = {True: "제어기 수락", False: "제어기 거부", None: "응답 없음 — move_stop 서비스 확인"}[ok]
         self.say(f"정지 보냄 ({result}) — 상태: {STATE.get(self.r.state(REFRESH_TIMEOUT_S), '?')}")   # 결과가 안 보였던 문제 (사용자 10/08)
 
