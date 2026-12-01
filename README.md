@@ -64,5 +64,5 @@ alias r2gjog='source /opt/ros/jazzy/setup.bash && source <두산 드라이버 �
 Apache License 2.0 — [LICENSE](LICENSE).
 팀 프로젝트 [Jik-Kim/ready2go](https://github.com/Jik-Kim/ready2go)의 `ready2go_skills` 를 바탕으로 조그 창만 분리한 Repository입니다.<br>
 강의 자료(rokey_cobot2 jog 화면)를 바탕으로 한 부분의 권리는 원저작자에게 있습니다.<br>
-(두산로보틱스 ROKEY 부트캠프 9기 서동권 : 전체 Code 개발)
+(두산로보틱스 ROKEY 부트캠프 9기 서동권 : 전체 Code 개발)<br>
 (두산로보틱스 ROKEY 부트캠프 9기 백승민 : Speedl등 추가 기능 개발)
