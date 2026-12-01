@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/jog_gui.png" alt="R2G Jog 창" width="843"></p>
+<p align="center"><img src="docs/jog_gui_v2.png" alt="R2G Jog 창" width="843"></p>
 
 # R2G Jog — 두산 M0609 + OnRobot RG2 조그·교시 창
 
@@ -42,6 +42,13 @@ alias r2gjog='source /opt/ros/jazzy/setup.bash && source <두산 드라이버 �
 - **위**: 툴 상태 띠 · 툴 힘(reset 시점 대비 변화, 화면 표시만) · 꾹 누르기 속도(2–20 %) · posx/posj 지금 값(copy = 그 줄 복사, 둘 다 copy = posx·posj 두 줄 한 번에)
 - **관절 이동 / 직선 이동(base_link 기준)**: −/+ 는 로봇의 *지금* 위치에서 증분만큼. 꾹 누르면 연속 조그(손 떼면 정지, 최대 5초).
   입력칸을 고치면 노란색 → "입력값으로 movej/movel" 목표. "지금 값" = 고친 칸 취소.
+- **speedl teleop**: 체크를 켠 동안만 동작. 누르는 동안 움직이고 떼면 정지(최대 5초), 여러 키 동시 입력 가능. 입력칸에 커서가 있으면 무시.
+  W/S Y+/− · D/A X+/− · Z/C Z+/− · I/K Rx+/− · L/J Ry+/− · U/O Rz+/− (base 기준, 시작할 때 기준 좌표계를 base로 맞춤).
+  H = gohome (확인창 뒤, 진행 중인 teleop 은 먼저 멈춤).
+  속도 = 꾹 누르기 속도 % × 250 mm/s (회전 60 °/s). 멈춘 뒤에는 키를 뗐다가 다시 눌러야 움직임.
+- **servol 모드**: 켜면 직선 이동 −/+ 클릭이 목표에 누적되어 로봇이 멈추지 않고 이어서 따라감 (관절 이동은 그대로).
+  목표가 로봇보다 50 mm·15° 넘게 앞서면 클릭 거부. 멈춰 있을 때 다시 누르면 목표를 지금 위치로 다시 잡음.
+  정지는 빠른 정지(quick stop)로 두 번 보냄. speedl teleop 과 동시에 켤 수 없음.
 - **좌표로 이동**: `posx([...])` → movel, `posj([...])` → movej, 숫자만이면 물어봄. 이동 전 확인창. Ctrl+A 전체 선택.
 - **그리퍼 기울이기 / 정렬·회전**: TCP 위치 고정, 돌기 전 확인창. 정렬이 끝나면 직접교시가 켜짐.
 - **그리퍼**: 닫기(힘) · 최대 열기 · 폭만큼 열기 · 직접교시 ON/OFF · gohome(확인창)

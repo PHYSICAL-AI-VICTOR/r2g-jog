@@ -3,4 +3,4 @@
 tcp:
   name_on_pendant: GripperDA_v1          # 펜던트 TCP 이름 (예시: 9기 ready2go 팀 값)
   tool_weight_on_pendant:
-    name: tool_weight                    # 펜던트 툴(무게) 이름 (예시)
+    name: Tool_Weight
