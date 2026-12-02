@@ -110,7 +110,23 @@ def load_settings(config_dir):
     poses = yaml.safe_load((config_dir / "poses.yaml").read_text(encoding="utf-8"))
     tcp = meta["tcp"]
     return {"tcp": tcp["name_on_pendant"], "tool": tcp["tool_weight_on_pendant"]["name"],
-            "home": (poses.get("home") or {}).get("joints_deg")}
+            "home": (poses.get("home") or {}).get("joints_deg"),
+            "meta": config_dir / "calibration" / "calibration_meta.yaml"}
+
+
+def save_tool_names(path, tcp, tool):
+    """calibration_meta.yaml 의 펜던트 TCP·툴 이름 두 값만 바꿔 쓴다 (주석 유지). 다른 값이 바뀌면 쓰지 않음."""
+    text = path.read_text(encoding="utf-8")
+    want = yaml.safe_load(text)
+    want["tcp"]["name_on_pendant"], want["tcp"]["tool_weight_on_pendant"]["name"] = tcp, tool
+    value = r"""('(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^ \t\n\x23].*?)?"""
+    for key, v in ((r"name_on_pendant:", tcp), (r"tool_weight_on_pendant:.*\n[ \t]+name:", tool)):
+        q = yaml.safe_dump({"k": v}, allow_unicode=True, width=float("inf"))[3:-1]
+        text = re.sub(rf"^([ \t]*{key}[ \t]*){value}([ \t]+#.*)?$", lambda m: m[1].rstrip() + " " + q + (m[3] or ""),
+                      text, count=1, flags=re.M)
+    if yaml.safe_load(text) != want:
+        raise ValueError(f"{path} 형식이 예상과 달라 저장하지 않음 — 직접 수정하세요")
+    path.write_text(text, encoding="utf-8")
 
 
 class Robot:
@@ -430,6 +446,8 @@ class App:
         self.banner_w = math.ceil(max(bf.measure(f"✔ 툴 정상 · {n}") for n in (*STATE.values(), "정렬 중", "꾹 누르는 중"))
                                   / bf.measure("0"))
         self.btn(row, "다시 확인", self.check_tool, font=("", 8)).pack(side="left", padx=4)
+        self.name_btn = self.btn(row, "이름 수정", self.edit_tool_names, font=("", 8))
+        self.name_btn.pack(side="left")
         tk.Frame(row, bg=C["line"], width=1, height=18).pack(side="left", padx=6)
         tk.Label(row, text="툴 힘", bg=C["panel"], font=("", 9, "bold")).pack(side="left")
         self.force_lbl = tk.Label(row, text="—", bg=C["panel"], font=("TkFixedFont", 9), width=FORCE_W, anchor="w")
@@ -697,6 +715,34 @@ class App:
         self.show_banner()
         for b in self.move_buttons:
             b.config(state="normal" if self.ok else "disabled")
+        self.name_btn.config(state="disabled" if self.ok else "normal")
+
+    def edit_tool_names(self):
+        self.check_tool()
+        if self.ok:
+            return
+        new = list(self.tool_text)
+        if "?" in new:
+            messagebox.showwarning("이름 수정", "펜던트 TCP·툴 이름을 읽지 못했습니다 (드라이버 응답 없음).", parent=self.root)
+            return
+        missing = [label for label, now in zip(("TCP", "툴 무게"), new) if not now.strip()]
+        if missing:
+            messagebox.showwarning("이름 수정", f"펜던트에 {'·'.join(missing)} 설정이 없습니다.\n"
+                                   "펜던트에서 그리퍼 TCP·툴 무게를 설정한 뒤 '다시 확인'을 누르세요.", parent=self.root)
+            return
+        if not messagebox.askokcancel("이름 수정", f"yaml 의 기대 이름을 펜던트 값으로 바꿉니다.\n\n"
+                                      f"TCP: {self.cfg['tcp'] or '(빈칸)'} → {new[0]}\n"
+                                      f"툴 무게: {self.cfg['tool'] or '(빈칸)'} → {new[1]}\n\n"
+                                      "펜던트의 TCP·툴 무게가 지금 달린 그리퍼에 맞나요?", parent=self.root):
+            return
+        try:
+            save_tool_names(self.cfg["meta"], *new)
+        except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as e:
+            messagebox.showerror("이름 수정", f"yaml 저장 실패: {e}", parent=self.root)
+            return
+        self.cfg["tcp"], self.cfg["tool"] = new
+        self.check_tool()
+        self.say(f"yaml 저장: TCP '{new[0]}', 툴 '{new[1]}'")
 
     def show_banner(self, extra=None):
         if self.ok:
