@@ -16,7 +16,7 @@
 | 좌표로 이동(posj) 관절 제한 | `ready2go_skills/nodes/jog_gui.py` 의 `J5_MAX, J3_MIN` | J5 ≤ 133°, J3 ≥ 10° (우리 셀 기준) |
 | ROS 도메인·DDS | 각자 터미널 환경 (`ROS_DOMAIN_ID`, `CYCLONEDDS_URI`) | 70, lo 전용 설정 |
 
-- 펜던트의 TCP·툴 이름이 yaml과 다르면 창 위에 빨간색이 표시되고 이동 버튼이 Dimmed됩니다. 펜던트 또는 yaml을 수정하세요.
+- 펜던트의 TCP·툴 이름이 yaml과 다르면 창 위에 빨간색이 표시되고 이동 버튼이 Dimmed됩니다. 펜던트 또는 yaml을 수정하세요. (창의 `이름 수정` 버튼 = 확인창 뒤 yaml 을 펜던트 값으로 저장)
 - RG2 IP가 없으면 그리퍼 칸만 "RG2 IP 없음"으로 표시되고 나머지는 동작합니다.
 
 ## 필요한 항목
